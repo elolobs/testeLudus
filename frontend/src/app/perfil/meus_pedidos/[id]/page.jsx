@@ -9,7 +9,7 @@ import "./detalhepd.css";
 
 const statusPedido = {
   pendente: { texto: "Pendente de pagamento", classe: "status-pendente" },
-  pago: { texto: "Pago", classe: "status-pago" },
+  pago: { texto: "Compra automática", classe: "status-pago" },
   cancelado: { texto: "Cancelado", classe: "status-cancelado" },
   reservado: { texto: "Reservado", classe: "status-reservado" },
   reembolsado: { texto: "Reembolsado", classe: "status-cancelado" },

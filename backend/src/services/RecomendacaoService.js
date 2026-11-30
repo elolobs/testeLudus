@@ -6,7 +6,7 @@ export async function listarParaUsuario(usuarioId) {
             e.data_inicio, e.local_nome, e.imagem_capa_url
      FROM eventos e
      JOIN categorias c ON c.id = e.categoria_id
-     JOIN (
+     LEFT JOIN (
        SELECT historico.categoria_id, COUNT(*) AS compras_categoria
        FROM (
          SELECT DISTINCT p.id AS pedido_id, evento_comprado.categoria_id

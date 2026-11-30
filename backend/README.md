@@ -49,8 +49,9 @@ suporte pela definição em `database/init/banco.sql`.
 ## Recomendações de eventos
 
 `GET /api/recomendacoes` exige autenticação e recomenda eventos publicados e
-futuros nas categorias dos pedidos pagos do usuário. Eventos já comprados não
-são repetidos; usuários sem compras pagas recebem uma lista vazia.
+futuros, priorizando categorias dos pedidos pagos do usuário. Eventos já
+comprados não são repetidos; sem histórico de compras, são sugeridos outros
+eventos publicados e futuros.
 
 ## Recursos do banco
 
@@ -75,9 +76,10 @@ somente pedidos do usuário autenticado. `POST /api/pedidos` recebe, por exemplo
 `categoria` aceita `inteira` ou `meia` e, quando omitida, assume `inteira`.
 O preço é calculado no servidor com base no preço do tipo de ingresso; meia
 entrada custa 50% do valor, arredondado para centavos. Evento, período de venda,
-categoria, quantidade e disponibilidade são validados antes de gravar pedido e
-itens em uma transação. O pedido fica com status `pendente`; como não há gateway
-de pagamento, a API não confirma cobrança nem emite ingressos.
+categoria, quantidade e disponibilidade são validados antes de gravar pedido,
+itens e ingressos em uma transação. Como este projeto é uma simulação sem gateway
+de pagamento, os pedidos são confirmados automaticamente com status `pago` e os
+ingressos são emitidos na criação.
 
 Para bancos já existentes, aplique uma única vez
 `../database/migrations/001_categoria_ingresso_meia.sql` antes de iniciar a versão

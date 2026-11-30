@@ -142,9 +142,10 @@ export async function criarPedido(usuarioId, itensInformados) {
     }
 
     const valorTotal = totalCentavos / 100;
+    const statusPedido = "pago";
     const [pedido] = await conexao.query(
-      "INSERT INTO pedidos (usuario_id, valor_total, status) VALUES (?, ?, 'pendente')",
-      [usuarioId, valorTotal],
+      "INSERT INTO pedidos (usuario_id, valor_total, status) VALUES (?, ?, ?)",
+      [usuarioId, valorTotal, statusPedido],
     );
 
     for (const item of itens) {
@@ -162,6 +163,22 @@ export async function criarPedido(usuarioId, itensInformados) {
       );
     }
 
+    for (const item of itens) {
+      for (let ingresso = 0; ingresso < item.quantidade; ingresso += 1) {
+        await conexao.query(
+          `INSERT INTO ingressos
+           (pedido_id, tipo_ingresso_id, usuario_id, quantidade, status, preco_unitario)
+           VALUES (?, ?, ?, 1, 'valido', ?)`,
+          [
+            pedido.insertId,
+            item.tipo_ingresso_id,
+            usuarioId,
+            item.preco_centavos / 100,
+          ],
+        );
+      }
+    }
+
     for (const [tipoId, quantidade] of quantidadePorTipo) {
       await conexao.query(
         "UPDATE tipo_ingresso SET quant_vendida = quant_vendida + ? WHERE id = ?",
@@ -175,7 +192,7 @@ export async function criarPedido(usuarioId, itensInformados) {
     return {
       id: pedido.insertId,
       valor_total: valorTotal,
-      status: "pendente",
+      status: statusPedido,
     };
   } catch (erro) {
     if (transacaoAberta) {

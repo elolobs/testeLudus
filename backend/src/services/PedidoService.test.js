@@ -1,9 +1,17 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
+import { pool } from "../config/database.js";
 import {
   calcularPrecoCentavos,
+  criarPedido,
   normalizarItensPedido,
 } from "./PedidoService.js";
+
+const originalGetConnection = pool.getConnection;
+
+afterEach(() => {
+  pool.getConnection = originalGetConnection;
+});
 
 test("normaliza itens válidos de um pedido", () => {
   assert.deepEqual(
@@ -56,4 +64,49 @@ test("calcula meia-entrada pela metade do preço cadastrado", () => {
   assert.equal(calcularPrecoCentavos(100, "meia"), 5000);
   assert.equal(calcularPrecoCentavos(75.01, "meia"), 3751);
   assert.equal(calcularPrecoCentavos(75.01, "inteira"), 7501);
+});
+
+test("confirma automaticamente o pedido e emite um ingresso por unidade", async () => {
+  const consultas = [];
+  pool.getConnection = async () => ({
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => {},
+    release: () => {},
+    query: async (sql, valores) => {
+      consultas.push({ sql, valores });
+      if (sql.startsWith("SELECT ti.id")) {
+        return [[{
+          id: 4,
+          evento_id: 8,
+          nome: "Ingresso inteiro",
+          preco: 100,
+          quant_total: 10,
+          quant_vendida: 0,
+          evento_publicado: 1,
+          venda_iniciada: 1,
+          venda_aberta: 1,
+        }]];
+      }
+      if (sql.startsWith("INSERT INTO pedidos")) {
+        return [{ insertId: 25 }];
+      }
+      return [{ affectedRows: 1 }];
+    },
+  });
+
+  const pedido = await criarPedido(42, [
+    { tipo_ingresso_id: 4, quantidade: 2 },
+  ]);
+
+  assert.equal(pedido.status, "pago");
+  assert.deepEqual(
+    consultas.find(({ sql }) => sql.startsWith("INSERT INTO pedidos")).valores,
+    [42, 200, "pago"],
+  );
+  const ingressos = consultas.filter(({ sql }) =>
+    sql.startsWith("INSERT INTO ingressos"),
+  );
+  assert.equal(ingressos.length, 2);
+  assert.deepEqual(ingressos[0].valores, [25, 4, 42, 100]);
 });
