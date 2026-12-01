@@ -2,40 +2,62 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import "./vendas.css"; 
+import "./vendas.css";
+import { apiRequest } from "@/lib/api.mjs";
+import { obterSessao } from "@/lib/sessao.mjs";
 
 export default function VerVendas() {
     const params = useParams();
     const router = useRouter();
-    const idDoEvento = params.id;
+    const idDoEvento = String(params.id);
 
     const [eventoNome, setEventoNome] = useState("A carregar...");
     const [resumo, setResumo] = useState({ total: 0, vendidos: 0, pendentes: 0 });
     const [vendasSetores, setVendasSetores] = useState([]);
     const [pedidos, setPedidos] = useState([]);
+    const [carregando, setCarregando] = useState(true);
+    const [erro, setErro] = useState("");
 
-    // Simulação da busca de dados (API)
     useEffect(() => {
-        setEventoNome("Festa de Verão 2026");
+        let ativo = true;
+        const sessao = obterSessao();
 
-        setResumo({
-            total: 15450.00,
-            vendidos: 185,
-            pendentes: 12
-        });
+        if (!sessao) {
+            router.replace(`/login?redirect=${encodeURIComponent(`/organizador/eventos/${idDoEvento}/vendas`)}`);
+            return () => {
+                ativo = false;
+            };
+        }
 
-        setVendasSetores([
-            { id: 1, nome: "Pista", vendidasInteira: 100, vendidasMeia: 50, receita: 6250 },
-            { id: 2, nome: "Área VIP", vendidasInteira: 25, vendidasMeia: 10, receita: 3600 }
-        ]);
+        if (sessao.usuario.cargo !== "ORGANIZADOR" && sessao.usuario.cargo !== "ADMIN") {
+            router.replace("/");
+            return () => {
+                ativo = false;
+            };
+        }
 
-        setPedidos([
-            { id: "PED-1001", cliente: "João Silva", setor: "Área VIP", tipo: "Inteira", qtd: 2, total: 240, data: "12/10/2026 14:30", status: "Pago" },
-            { id: "PED-1002", cliente: "Maria Fernandes", setor: "Pista", tipo: "Meia", qtd: 1, total: 25, data: "12/10/2026 15:15", status: "Pendente" },
-            { id: "PED-1003", cliente: "Carlos Pereira", setor: "Pista", tipo: "Inteira", qtd: 3, total: 150, data: "12/10/2026 16:05", status: "Pago" },
-            { id: "PED-1004", cliente: "Ana Costa", setor: "Área VIP", tipo: "Meia", qtd: 1, total: 60, data: "13/10/2026 09:10", status: "Cancelado" },
-        ]);
-    }, [idDoEvento]);
+        apiRequest(`relatorios/eventos/${idDoEvento}/vendas`, { token: sessao.token })
+            .then((resposta) => {
+                if (!ativo) return;
+                const dados = resposta?.dados;
+                if (!dados) throw new Error("A API não retornou o relatório de vendas.");
+                setEventoNome(dados.evento.titulo);
+                setResumo(dados.resumo);
+                setVendasSetores(dados.setores);
+                setPedidos(dados.pedidos);
+                setErro("");
+            })
+            .catch((err) => {
+                if (ativo) setErro(err?.message || "Não foi possível carregar as vendas.");
+            })
+            .finally(() => {
+                if (ativo) setCarregando(false);
+            });
+
+        return () => {
+            ativo = false;
+        };
+    }, [idDoEvento, router]);
 
     const formatarMoeda = (valor) => {
         return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);
@@ -53,6 +75,8 @@ export default function VerVendas() {
                 </div>
                 <button className="btn-exportar">Exportar CSV</button>
             </div>
+
+            {erro && <p role="alert" className="erro-vendas">{erro}</p>}
 
             <div className="kpi-grid">
                 <div className="kpi-card">
@@ -72,7 +96,9 @@ export default function VerVendas() {
             <section className="seccao-vendas">
                 <h3>Vendas por Setor</h3>
                 <div className="setores-grid">
-                    {vendasSetores.map(setor => (
+                    {carregando ? (
+                        <p>Carregando vendas...</p>
+                    ) : vendasSetores.map(setor => (
                         <div key={setor.id} className="setor-card">
                             <h4>{setor.nome}</h4>
                             <div className="setor-stats">
@@ -116,18 +142,23 @@ export default function VerVendas() {
                                     <td>{pedido.cliente}</td>
                                     <td>{pedido.setor} <small className="tag-tipo">{pedido.tipo}</small></td>
                                     <td>{pedido.qtd}</td>
-                                    <td>{pedido.data}</td>
+                                    <td>{new Date(pedido.data).toLocaleString("pt-BR")}</td>
                                     <td className="fw-bold">{formatarMoeda(pedido.total)}</td>
                                     <td>
-                                        <span className={`badge-status status-${pedido.status.toLowerCase()}`}>
-                                            {pedido.status}
+                                        <span className={`badge-status status-${pedido.status}`}>
+                                            {pedido.status === "pago" ? "Pago"
+                                                : pedido.status === "pendente" ? "Pendente"
+                                                    : pedido.status === "cancelado" ? "Cancelado"
+                                                        : pedido.status}
                                         </span>
                                     </td>
                                 </tr>
                             ))}
-                            {pedidos.length === 0 && (
+                            {!carregando && pedidos.length === 0 && (
                                 <tr>
-                                    <td colSpan="7" className="text-center">Nenhum pedido encontrado.</td>
+                                    <td colSpan="7" className="text-center">
+                                        {erro ? "Não foi possível carregar os pedidos." : "Nenhum pedido encontrado."}
+                                    </td>
                                 </tr>
                             )}
                         </tbody>
