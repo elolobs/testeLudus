@@ -554,7 +554,7 @@ export default function EditarEvento() {
                         </h3>
 
                         {ingressos.map((ingresso, index) => (
-                            <div key={ingresso.id ?? `novo-${index}`} className="card-ingresso-edit">
+                            <div key={ingresso.id ?? `novo-${index}`} className="card-ingresso-edit card-ingresso-venda">
                                 <div className="form-row">
                                     <div className="form-group">
                                         <label className="form-group-label" htmlFor={`ingresso-nome-${index}`}>Setor/Tipo</label>

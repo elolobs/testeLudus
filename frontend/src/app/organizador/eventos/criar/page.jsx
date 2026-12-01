@@ -432,7 +432,7 @@ export default function CriarEvento() {
             </h3>
 
             {ingressos.map((ingresso, index) => (
-              <div key={index} className="card-ingresso-edit">
+              <div key={index} className="card-ingresso-edit card-ingresso-venda">
                 <div className="form-row">
                   <div className="form-group">
                     <label className="form-group-label" htmlFor={`ingresso-nome-${index}`}>Setor/Tipo</label>
